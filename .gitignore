@@ -1,0 +1,23 @@
+# 依赖与构建产物（体积大，不入库）
+node_modules/
+dist/
+out/
+
+# 运行时便携数据目录（Electron 缓存 / 本地存储 / 曲库），不入库
+Starry Night/
+
+# 临时验证脚本与日志
+_*.cjs
+*.out
+*.err
+*.log
+
+# 版权素材：专辑封面裁切图不入库（应用缺失时自动回退圆形封面）
+public/covers/imp*.png
+public/covers/cover-*.png
+
+# 系统/编辑器
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
