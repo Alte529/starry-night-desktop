@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Starry Night</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 场景动态背景：夜＝林间溪边篝火 / 昼＝书架壁炉书房客厅（Canvas 逐帧绘制） -->
+  <div class="space" id="space">
+    <video id="bgVideoA" class="bg-video" muted loop playsinline autoplay preload="auto"></video>
+    <video id="bgVideoB" class="bg-video" muted loop playsinline autoplay preload="auto"></video>
+    <canvas id="stars"></canvas>
+    <div class="tint"></div>
+    <div class="vignette"></div>
+    <div class="grain"></div>
+  </div>
+
+  <div id="app">
+    <!-- 顶部歌词：纯文字悬浮，无背景面板 -->
+    <div class="lyrics-bar" id="lyricsBar">
+      <div class="lyr-line prev" id="lyrPrev"></div>
+      <div class="lyr-line cur" id="lyrCur">暂无歌词</div>
+      <div class="lyr-line sub" id="lyrSub"></div>
+      <div class="lyr-line next" id="lyrNext"></div>
+    </div>
+    <!-- 顶部极简栏（整条为窗口拖拽区） -->
+    <header class="topbar">
+      <!-- 左上角小钮：作为拖拽区内显式 no-drag 子元素，避免被拖拽区拦截 -->
+      <button id="btnVinyl" class="vinyl-toggle" title="隐藏唱片">
+        <svg class="vt-hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M5.5 5.5l13 13"/></svg>
+        <svg class="vt-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <div class="top-left">
+        <span class="brand">Starry Night</span>
+        <button class="cover-pill" id="btnCover" title="为正在播放的歌曲设置唱片封面">唱片封面</button>
+      </div>
+      <div class="top-actions">
+        <div class="win-controls">
+          <button class="win-btn" id="btnMin" title="最小化">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+          <button class="win-btn" id="btnMax" title="最大化 / 还原">
+            <svg class="ic-max" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1.2"/></svg>
+            <svg class="ic-restore" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="9" y="4" width="11" height="11" rx="1.2"/><path d="M5 9v11h11"/></svg>
+          </button>
+          <button class="win-btn close" id="btnClose" title="关闭">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- 主区域：大黑胶唱片 -->
+      <main class="stage">
+        <section class="deck">
+          <div class="turntable">
+            <div class="ring"></div>
+            <div class="vinyl" id="vinyl">
+              <div class="vinyl-grooves"></div>
+              <div class="vinyl-sheen"></div>
+              <img class="vinyl-cover" id="vinylCover" alt="专辑封面" draggable="false" />
+              <img class="vinyl-chip" id="vinylChip" alt="" draggable="false" />
+              <div class="vinyl-hole"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- 右侧：正在播放 + 曲库，同一栏 -->
+      <aside class="queue-rail">
+        <section class="now-playing">
+          <div class="np-top">
+            <button class="repeat-pill" id="btnRepeat" title="右键切换播放模式">顺序播放</button>
+            <input id="searchInput" type="text" placeholder="搜索…" />
+            <button class="spatial-pill" id="btnSpatial" title="全景 3D 环绕空间音效（建议戴耳机）">3D 环绕</button>
+          </div>
+          <div class="search-pop" id="searchPop" hidden></div>
+          <h1 class="now-title" id="npTitle">—</h1>
+          <div class="now-artist" id="npArtist">—</div>
+
+          <div class="progress-row">
+            <span class="time" id="curTime">0:00</span>
+            <input type="range" id="seek" min="0" max="100" value="0" step="0.1" />
+            <span class="time" id="durTime">0:00</span>
+          </div>
+
+          <div class="controls">
+            <button class="ctl gem prev" id="btnPrev" title="上一首"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M6.5 5.5v13"/><path d="M18.5 6.2v11.6L10 12z"/></svg></button>
+            <button class="ctl play candy" id="btnPlay" title="播放/暂停"><svg class="ic-play" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M8.2 5.6v12.8L19 12z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5.5" width="3.6" height="13" rx="1.6"/><rect x="13.4" y="5.5" width="3.6" height="13" rx="1.6"/></svg></button>
+            <button class="ctl gem next" id="btnNext" title="下一首"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M17.5 5.5v13"/><path d="M5.5 6.2v11.6L14 12z"/></svg></button>
+          </div>
+        </section>
+
+        <div class="rail-head">
+          <div class="lib-tabs" id="libTabs"></div>
+          <button class="add-btn" id="btnAdd" title="新建曲库分类">＋</button>
+        </div>
+        <div class="lib-meta"><span id="libCount">共 0 首</span></div>
+        <input type="file" id="fileInput" accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg,.aac" multiple hidden />
+        <div class="track-list" id="trackList"></div>
+        <button class="import-bar" id="btnImport" title="点击选择文件，或把歌曲拖到这里">＋ 添加歌曲</button>
+      </aside>
+    </div>
+  </div>
+
+  <div class="ctx-menu" id="ctxMenu" hidden>
+    <button class="ctx-item danger" id="ctxDelLib">删除曲库</button>
+  </div>
+  <div class="ctx-menu" id="trackMenu" hidden>
+    <button class="ctx-item danger" id="trackDel">删除歌曲</button>
+  </div>
+  <div class="ctx-menu" id="repeatMenu" hidden>
+    <button class="ctx-item" data-mode="one">单曲循环</button>
+    <button class="ctx-item" data-mode="order">顺序播放</button>
+  </div>
+
+  <!-- 唱片封面编辑器：选图 → 拖动/缩放 → 圆圈内裁切为方形封面 -->
+  <div class="cover-modal" id="coverModal" hidden>
+    <div class="cm-card">
+      <div class="cm-title">设置唱片封面</div>
+      <div class="cm-stage" id="cmStage">
+        <img id="cmImg" alt="封面图" />
+        <div class="cm-dim"></div>
+        <div class="cm-ring"></div>
+      </div>
+      <div class="cm-hint">拖动调整位置 · 滚轮缩放 · 圆圈内即唱片中心</div>
+      <div class="cm-bar">
+        <button class="cm-btn" id="cmPick">选择图片</button>
+        <button class="cm-btn ghost" id="cmCancel">取消</button>
+        <button class="cm-btn primary" id="cmOk">确定使用</button>
+      </div>
+    </div>
+  </div>
+  <input type="file" id="cmFile" accept="image/*" hidden />
+  <input type="file" id="lrcInput" accept=".lrc,text/plain" hidden />
+
+  <!-- 统一导入面板：左/中=歌曲导入（最大区），右=歌词导入，底部=封面导入 -->
+  <div class="import-panel" id="importPanel" hidden>
+    <div class="ip-card">
+      <div class="ip-head">
+        <span class="ip-title">导入管理</span>
+        <button class="ip-close" id="ipClose" title="关闭">✕</button>
+      </div>
+      <div class="ip-body">
+        <!-- 歌曲导入：最大区 -->
+        <section class="ip-zone ip-songs">
+          <div class="zone-title">歌曲导入</div>
+          <div class="ip-drop" id="ipDrop">
+            <div class="ip-drop-tip">选择音频文件，或把歌曲拖到这里</div>
+            <button class="cm-btn primary" id="ipPickAudio">选择音频</button>
+          </div>
+          <div class="ip-list" id="ipList"></div>
+        </section>
+        <!-- 歌词导入：右侧 -->
+        <section class="ip-zone ip-lyrics">
+          <div class="zone-title">歌词导入</div>
+          <div class="zone-hint">未传入时使用默认空歌词；可逐首补挂同名 .lrc</div>
+          <div class="ip-list" id="ipLrcList"></div>
+        </section>
+      </div>
+      <!-- 封面导入：底部 -->
+      <section class="ip-zone ip-covers">
+        <div class="zone-title">封面导入</div>
+        <div class="zone-hint">未传入时使用默认占位封面；可逐首更换</div>
+        <div class="ip-cover-list" id="ipCoverList"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 曲库完整性校验弹窗 -->
+  <div class="validate-modal" id="validateModal" hidden>
+    <div class="vm-card">
+      <div class="vm-head">
+        <span class="vm-title">曲库完整性检查</span>
+        <button class="vm-close" id="vmClose" title="关闭">✕</button>
+      </div>
+      <div class="vm-summary" id="vmSummary"></div>
+      <div class="vm-body" id="vmBody"></div>
+      <div class="vm-bar">
+        <button class="cm-btn" id="vmOpen">打开库文件夹</button>
+        <button class="cm-btn primary" id="vmOk">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="validate-modal" id="dupModal" hidden>
+    <div class="vm-card">
+      <div class="vm-head">
+        <span class="vm-title">发现重复歌曲</span>
+        <button class="vm-close" id="dupClose" title="关闭">✕</button>
+      </div>
+      <div class="vm-summary">以下歌曲已在曲库中，是否仍要重复导入？</div>
+      <div class="vm-body" id="dupBody"></div>
+      <div class="vm-bar">
+        <button class="cm-btn" id="dupSkip">跳过重复</button>
+        <button class="cm-btn primary" id="dupAdd">仍然加入</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="osd" id="osd"></div>
+  <audio id="audio" preload="metadata"></audio>
+  <script src="lyrics.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
